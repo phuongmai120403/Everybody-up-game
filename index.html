@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Everybody Up 1 - Game</title>
+    <style>
+        body { font-family: 'Arial', sans-serif; background-color: #e0f7fa; text-align: center; }
+        .game-container { max-width: 800px; margin: auto; }
+        .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 20px; }
+        .card { width: 100%; height: 120px; background-color: #2196f3; color: white; 
+                display: flex; align-items: center; justify-content: center; 
+                font-size: 24px; cursor: pointer; border-radius: 8px; transition: 0.3s; }
+        .card:hover { background-color: #1976d2; transform: scale(1.05); }
+        .card.flipped { background-color: #ffffff; color: #333; cursor: default; }
+        
+        .scoreboard { display: flex; justify-content: space-around; margin: 20px; padding: 15px; background: white; border-radius: 10px; }
+        .team { font-size: 20px; font-weight: bold; }
+        
+        /* Modal */
+        #modal { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+                 background: white; padding: 30px; border-radius: 15px; box-shadow: 0 0 20px rgba(0,0,0,0.5); z-index: 10; width: 80%; }
+        .overlay { display: none; position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.7); z-index: 5; }
+        .btn { padding: 10px 20px; margin-top: 15px; cursor: pointer; border: none; border-radius: 5px; background: #4caf50; color: white; }
+    </style>
+</head>
+<body>
+
+<div class="game-container">
+    <h1>Everybody Up 1 Adventure!</h1>
+    
+    <div class="scoreboard">
+        <div class="team" id="team1-display">Team A: <span id="score1">0</span></div>
+        <div class="team" id="team2-display">Team B: <span id="score2">0</span></div>
+        <div style="color: red;">Lượt: <span id="current-turn">Team A</span></div>
+    </div>
+
+    <div class="grid" id="game-grid"></div>
+</div>
+
+<div class="overlay" id="overlay"></div>
+<div id="modal">
+    <h2 id="modal-title">Câu hỏi</h2>
+    <p id="modal-content" style="font-size: 24px;"></p>
+    <div id="answer-section">
+        <button class="btn" onclick="handleResult(true)">Đúng (Cộng điểm)</button>
+        <button class="btn" style="background:#f44336" onclick="handleResult(false)">Sai</button>
+    </div>
+    <button id="close-btn" class="btn" style="display:none" onclick="closeModal()">Đóng</button>
+</div>
+
+<script>
+    const questions = [
+        { q: "What color is it? (Red)", pts: 15, type: 'q' },
+        { q: "What's this? (Pencil)", pts: 10, type: 'q' },
+        { q: "How many stars? (Five)", pts: 20, type: 'q' },
+        { q: "Touch your nose!", pts: 25, type: 'q' },
+        { q: "POWER-UP: Go to 0!", type: 'p', effect: 'reset' },
+        { q: "POWER-UP: Swap Scores!", type: 'p', effect: 'swap' },
+        { q: "Is it a pen?", pts: 10, type: 'q' },
+        { q: "What's this? (Eraser)", pts: 15, type: 'q' },
+        { q: "How many birds?", pts: 20, type: 'q' },
+        { q: "Touch your head!", pts: 25, type: 'q' },
+        { q: "What color is it? (Blue)", pts: 10, type: 'q' },
+        { q: "POWER-UP: Lose 15 pts!", type: 'p', effect: 'lose' },
+        { q: "What's this? (Ruler)", pts: 15, type: 'q' },
+        { q: "What's this? (Bag)", pts: 10, type: 'q' },
+        { q: "How many books?", pts: 15, type: 'q' },
+        { q: "POWER-UP: Double Score!", type: 'p', effect: 'double' }
+    ];
+
+    let scores = [0, 0];
+    let turn = 0; // 0: Team A, 1: Team B
+    let currentPts = 0;
+
+    const grid = document.getElementById('game-grid');
+    const modal = document.getElementById('modal');
+    const overlay = document.getElementById('overlay');
+
+    // Tạo bảng
+    questions.sort(() => Math.random() - 0.5);
+    questions.forEach((item, index) => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerText = index + 1;
+        card.onclick = () => openCard(item, card);
+        grid.appendChild(card);
+    });
+
+    function openCard(item, cardElement) {
+        if(cardElement.classList.contains('flipped')) return;
+        cardElement.classList.add('flipped');
+        cardElement.innerText = "⭐";
+
+        document.getElementById('modal-title').innerText = item.type === 'q' ? "Câu hỏi" : "MAY RỦI!";
+        document.getElementById('modal-content').innerText = item.q;
+        
+        if(item.type === 'q') {
+            currentPts = item.pts;
+            document.getElementById('answer-section').style.display = 'block';
+            document.getElementById('close-btn').style.display = 'none';
+        } else {
+            applyPowerUp(item.effect);
+            document.getElementById('answer-section').style.display = 'none';
+            document.getElementById('close-btn').style.display = 'block';
+        }
+
+        modal.style.display = 'block';
+        overlay.style.display = 'block';
+    }
+
+    function handleResult(isCorrect) {
+        if(isCorrect) scores[turn] += currentPts;
+        updateUI();
+        closeModal();
+    }
+
+    function applyPowerUp(effect) {
+        if(effect === 'reset') scores[turn] = 0;
+        if(effect === 'lose') scores[turn] = Math.max(0, scores[turn] - 15);
+        if(effect === 'double') scores[turn] *= 2;
+        if(effect === 'swap') {
+            let temp = scores[0];
+            scores[0] = scores[1];
+            scores[1] = temp;
+        }
+        updateUI();
+    }
+
+    function updateUI() {
+        document.getElementById('score1').innerText = scores[0];
+        document.getElementById('score2').innerText = scores[1];
+        turn = turn === 0 ? 1 : 0;
+        document.getElementById('current-turn').innerText = turn === 0 ? "Team A" : "Team B";
+    }
+
+    function closeModal() {
+        modal.style.display = 'none';
+        overlay.style.display = 'none';
+    }
+</script>
+</body>
+</html>
